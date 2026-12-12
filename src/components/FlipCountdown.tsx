@@ -5,10 +5,15 @@ interface FlipDigitProps {
   value: string;
   size?: 'large' | 'compact';
   fast?: boolean;
-  accent?: boolean;
+  accentTone?: 'none' | 'bronze' | 'amber' | 'critical';
 }
 
-function FlipDigit({ value, size = 'large', fast = false, accent = false }: FlipDigitProps) {
+function FlipDigit({
+  value,
+  size = 'large',
+  fast = false,
+  accentTone = 'none',
+}: FlipDigitProps) {
   const [current, setCurrent] = useState(value);
   const [previous, setPrevious] = useState(value);
   const [flipId, setFlipId] = useState(0);
@@ -44,7 +49,14 @@ function FlipDigit({ value, size = 'large', fast = false, accent = false }: Flip
             '0 10px 26px rgba(0,0,0,0.75), inset 0 1px 0 rgba(255,255,255,0.12), inset 0 -1px 0 rgba(0,0,0,0.8)',
         };
 
-  const textColor = accent ? 'text-[#E5C69F]' : 'text-[#FAF8F5]';
+  const textColor =
+    accentTone === 'critical'
+      ? 'text-[#FCA5A5]'
+      : accentTone === 'amber'
+        ? 'text-[#FCD34D]'
+        : accentTone === 'bronze'
+          ? 'text-[#E5C69F]'
+          : 'text-[#FAF8F5]';
   const topAnim = fast ? 'animate-flip-top-fast' : 'animate-flip-top';
   const bottomAnim = fast ? 'animate-flip-bottom-fast' : 'animate-flip-bottom';
 
@@ -56,7 +68,7 @@ function FlipDigit({ value, size = 'large', fast = false, accent = false }: Flip
       {/* Static Upper Half (Next/Current Digit) */}
       <div className="absolute inset-x-0 top-0 h-1/2 overflow-hidden rounded-t-[7px] bg-gradient-to-b from-[#1A1D25] to-[#111319] border-t border-x border-white/10">
         <span
-          className={`flex h-[200%] w-full items-center justify-center leading-none ${textColor}`}
+          className={`flex h-[200%] w-full items-center justify-center leading-none transition-colors duration-1000 ${textColor}`}
         >
           {current}
         </span>
@@ -65,7 +77,7 @@ function FlipDigit({ value, size = 'large', fast = false, accent = false }: Flip
       {/* Static Lower Half (Previous Digit during first half of flip, then covered by unfolding flap) */}
       <div className="absolute inset-x-0 bottom-0 h-1/2 overflow-hidden rounded-b-[7px] bg-gradient-to-b from-[#0E1016] to-[#161922] border-b border-x border-white/10">
         <span
-          className={`flex h-[200%] -translate-y-1/2 w-full items-center justify-center leading-none ${textColor}`}
+          className={`flex h-[200%] -translate-y-1/2 w-full items-center justify-center leading-none transition-colors duration-1000 ${textColor}`}
         >
           {flipId > 0 ? previous : current}
         </span>
@@ -101,7 +113,7 @@ function FlipDigit({ value, size = 'large', fast = false, accent = false }: Flip
         </div>
       )}
 
-      {/* Mechanical Split Seam & Left/Right Hinge Pins (matching split-flap reference) */}
+      {/* Mechanical Split Seam & Left/Right Hinge Pins */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 h-[2px] bg-black/85 z-30 shadow-[0_1px_0_rgba(255,255,255,0.06)]"
@@ -128,6 +140,17 @@ export function FlipCountdown({ countdown, shineKey }: FlipCountdownProps) {
   const [m1, m2] = countdown.minutes.split('');
   const [s1, s2] = countdown.seconds.split('');
   const [ms1, ms2, ms3] = countdown.milliseconds.split('');
+
+  const phase = countdown.reactorPhase;
+  const msTone = phase === 'critical' ? 'critical' : phase === 'amber' ? 'amber' : 'bronze';
+  const secTone = countdown.isFinalMinute ? msTone : 'none';
+
+  const dividerDotClass =
+    phase === 'critical'
+      ? 'bg-[#EF4444]/90 shadow-[0_0_9px_rgba(239,68,68,0.6)]'
+      : phase === 'amber'
+        ? 'bg-[#F59E0B]/90 shadow-[0_0_9px_rgba(245,158,11,0.55)]'
+        : 'bg-[#C69C6D]/90 shadow-[0_0_8px_rgba(198,156,109,0.5)]';
 
   return (
     <div
@@ -164,8 +187,8 @@ export function FlipCountdown({ countdown, shineKey }: FlipCountdownProps) {
           aria-hidden="true"
           className="flex flex-col items-center justify-center self-center -mt-6 gap-3.5 sm:gap-4 px-0.5"
         >
-          <span className="h-2 w-2 sm:h-2.5 sm:w-2.5 rounded-full bg-[#C69C6D]/90 shadow-[0_0_8px_rgba(198,156,109,0.5)]" />
-          <span className="h-2 w-2 sm:h-2.5 sm:w-2.5 rounded-full bg-[#C69C6D]/90 shadow-[0_0_8px_rgba(198,156,109,0.5)]" />
+          <span className={`h-2 w-2 sm:h-2.5 sm:w-2.5 rounded-full transition-colors duration-1000 ${dividerDotClass}`} />
+          <span className={`h-2 w-2 sm:h-2.5 sm:w-2.5 rounded-full transition-colors duration-1000 ${dividerDotClass}`} />
         </div>
 
         {/* MINS */}
@@ -184,15 +207,15 @@ export function FlipCountdown({ countdown, shineKey }: FlipCountdownProps) {
           aria-hidden="true"
           className="flex flex-col items-center justify-center self-center -mt-6 gap-3.5 sm:gap-4 px-0.5"
         >
-          <span className="h-2 w-2 sm:h-2.5 sm:w-2.5 rounded-full bg-[#C69C6D]/90 shadow-[0_0_8px_rgba(198,156,109,0.5)]" />
-          <span className="h-2 w-2 sm:h-2.5 sm:w-2.5 rounded-full bg-[#C69C6D]/90 shadow-[0_0_8px_rgba(198,156,109,0.5)]" />
+          <span className={`h-2 w-2 sm:h-2.5 sm:w-2.5 rounded-full transition-colors duration-1000 ${dividerDotClass}`} />
+          <span className={`h-2 w-2 sm:h-2.5 sm:w-2.5 rounded-full transition-colors duration-1000 ${dividerDotClass}`} />
         </div>
 
         {/* SECS */}
         <div className="flex flex-col items-center">
           <div className="flex items-center gap-1 sm:gap-1.5">
-            <FlipDigit value={s1} accent={countdown.isFinalMinute} />
-            <FlipDigit value={s2} accent={countdown.isFinalMinute} />
+            <FlipDigit value={s1} accentTone={secTone} />
+            <FlipDigit value={s2} accentTone={secTone} />
           </div>
           <span className="mt-2 text-[11px] sm:text-xs font-medium tracking-[0.22em] uppercase text-[#A39E96]">
             SECS
@@ -201,15 +224,15 @@ export function FlipCountdown({ countdown, shineKey }: FlipCountdownProps) {
 
         {/* Decimal Point */}
         <div aria-hidden="true" className="pb-7 sm:pb-8 px-0.5">
-          <span className="block h-2 w-2 rounded-full bg-[#C69C6D]" />
+          <span className={`block h-2 w-2 rounded-full transition-colors duration-1000 ${dividerDotClass}`} />
         </div>
 
         {/* MILLISEC */}
         <div className="flex flex-col items-center">
           <div className="flex items-center gap-1">
-            <FlipDigit value={ms1} size="compact" fast accent />
-            <FlipDigit value={ms2} size="compact" fast accent />
-            <FlipDigit value={ms3} size="compact" fast accent />
+            <FlipDigit value={ms1} size="compact" fast accentTone={msTone} />
+            <FlipDigit value={ms2} size="compact" fast accentTone={msTone} />
+            <FlipDigit value={ms3} size="compact" fast accentTone={msTone} />
           </div>
           <span className="mt-2 text-[11px] sm:text-xs font-medium tracking-[0.22em] uppercase text-[#A39E96]">
             MS

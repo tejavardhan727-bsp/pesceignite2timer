@@ -3,11 +3,16 @@ import assert from 'node:assert/strict';
 import {
   EIGHT_HOURS_MS,
   advanceLogoIndex,
+  calculateRemainingMsFromRatio,
   clampRemainingMs,
   computeClockHands,
+  detectHourlyCrossing,
   detectPeriodicEffect,
   formatCountdown,
+  formatHourlyDoomMessage,
   getActiveAgendaSession,
+  getReactorAlertPhase,
+  shouldTriggerIgnitionBlast,
   type AgendaItem,
 } from './timerLogic';
 
@@ -18,6 +23,7 @@ test('formatCountdown renders 8:00:00.000 cleanly at full duration', () => {
   assert.equal(parts.seconds, '00');
   assert.equal(parts.milliseconds, '000');
   assert.equal(parts.progressRatio, 0);
+  assert.equal(parts.reactorPhase, 'normal');
   assert.equal(parts.isComplete, false);
   assert.equal(parts.isFinalMinute, false);
 });
@@ -33,6 +39,25 @@ test('formatCountdown clamps negative and overflow values safely', () => {
   assert.equal(zero.milliseconds, '000');
   assert.equal(zero.isComplete, true);
   assert.equal(zero.progressRatio, 1);
+  assert.equal(zero.reactorPhase, 'critical');
+});
+
+test('calculateRemainingMsFromRatio maps cursor drag progress ratios accurately', () => {
+  assert.equal(calculateRemainingMsFromRatio(0), EIGHT_HOURS_MS);
+  assert.equal(calculateRemainingMsFromRatio(0.5), 4 * 3_600_000);
+  assert.equal(calculateRemainingMsFromRatio(0.875), 1 * 3_600_000);
+  assert.equal(calculateRemainingMsFromRatio(0.96875), 15 * 60_000);
+  assert.equal(calculateRemainingMsFromRatio(1), 0);
+  assert.equal(calculateRemainingMsFromRatio(-0.4), EIGHT_HOURS_MS);
+  assert.equal(calculateRemainingMsFromRatio(1.7), 0);
+  assert.equal(calculateRemainingMsFromRatio(Number.NaN), EIGHT_HOURS_MS);
+});
+
+test('shouldTriggerIgnitionBlast fires only on initial start from full 8-hour countdown', () => {
+  assert.equal(shouldTriggerIgnitionBlast(false, true, EIGHT_HOURS_MS, false), true);
+  assert.equal(shouldTriggerIgnitionBlast(false, true, EIGHT_HOURS_MS, true), false);
+  assert.equal(shouldTriggerIgnitionBlast(true, false, EIGHT_HOURS_MS, false), false);
+  assert.equal(shouldTriggerIgnitionBlast(false, true, 4 * 3_600_000, false), false);
 });
 
 test('formatCountdown formats sub-second precision and final-minute flags accurately', () => {
@@ -43,6 +68,51 @@ test('formatCountdown formats sub-second precision and final-minute flags accura
   assert.equal(parts.milliseconds, '456');
   assert.equal(parts.isFinalMinute, true);
   assert.equal(parts.isFinalTenSeconds, true);
+  assert.equal(parts.reactorPhase, 'critical');
+});
+
+test('getReactorAlertPhase shifts to amber at 1 hour left and critical red at 15 minutes left', () => {
+  assert.equal(getReactorAlertPhase(60 * 60_000 + 1), 'normal');
+  assert.equal(getReactorAlertPhase(60 * 60_000), 'amber');
+  assert.equal(getReactorAlertPhase(15 * 60_000 + 1), 'amber');
+  assert.equal(getReactorAlertPhase(15 * 60_000), 'critical');
+  assert.equal(getReactorAlertPhase(0), 'critical');
+});
+
+test('detectHourlyCrossing and formatHourlyDoomMessage fire accurately on every 30-minute mark without double-firing', () => {
+  // Initial start tick from 8:00:00 must NOT trigger
+  assert.equal(detectHourlyCrossing(EIGHT_HOURS_MS, EIGHT_HOURS_MS - 33), null);
+
+  // Crossing 7:30:00 remaining -> 30 mins done, 7 hrs 30 min left
+  const halfHour1 = detectHourlyCrossing(7.5 * 3_600_000 + 40, 7.5 * 3_600_000 - 10);
+  assert.deepEqual(halfHour1, {
+    minutesDone: 30,
+    minutesLeft: 450,
+    hoursDone: 0.5,
+    hoursLeft: 7.5,
+    message: '30 mins done, 7 hrs 30 min left!',
+  });
+
+  // Exact boundary hit (7:30:00 + 20ms -> 7:30:00) followed by next tick does not double-fire
+  assert.equal(detectHourlyCrossing(7.5 * 3_600_000 + 20, 7.5 * 3_600_000)?.minutesDone, 30);
+  assert.equal(detectHourlyCrossing(7.5 * 3_600_000, 7.5 * 3_600_000 - 33), null);
+
+  // Crossing 7:00:00 remaining -> 1 hour done, 7 hours left
+  const hour1 = detectHourlyCrossing(7 * 3_600_000 + 40, 7 * 3_600_000 - 10);
+  assert.equal(hour1?.message, '1 hour done, 7 hours left!');
+
+  // Crossing 1:00:00 remaining -> 7 hours done, 1 hour left
+  const hour7 = detectHourlyCrossing(1 * 3_600_000 + 15, 1 * 3_600_000 - 15);
+  assert.equal(hour7?.message, '7 hours done, 1 hour left!');
+
+  // Crossing 0:30:00 remaining -> 7 hrs 30 min done, 30 mins left
+  const finalHalf = detectHourlyCrossing(0.5 * 3_600_000 + 15, 0.5 * 3_600_000 - 15);
+  assert.equal(finalHalf?.message, '7 hrs 30 min done, 30 mins left!');
+
+  // Completion crossing -> 8 hours done — Time is up!
+  const done = detectHourlyCrossing(25, 0);
+  assert.equal(done?.message, '8 hours done — Time is up!');
+  assert.equal(formatHourlyDoomMessage(90, 390), '1 hr 30 min done, 6 hrs 30 min left!');
 });
 
 test('computeClockHands calculates exact continuous analog angles', () => {

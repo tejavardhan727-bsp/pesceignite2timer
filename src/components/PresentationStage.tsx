@@ -1,17 +1,21 @@
-import { RotateCcw } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Pause, Play, RotateCcw } from 'lucide-react';
 import {
   COLLEGE_HEADER_SRC,
   IGNITE_EVENT_INFO,
   PES_NEXT_LOGO_SRC,
 } from '../data/igniteEvent';
+import type { HourlyDoomAnnouncement } from '../hooks/useChronometer';
 import type {
   AnalogClockAngles,
   CountdownParts,
   PeriodicEffectEvent,
 } from '../utils/timerLogic';
 import { ArcReactorClock } from './ArcReactorClock';
+import { DoomHourlyPatrol } from './DoomHourlyPatrol';
 import { DoomProgressBar } from './DoomProgressBar';
 import { FlipCountdown } from './FlipCountdown';
+import { IgnitionBlastEffect } from './IgnitionBlastEffect';
 import { NightSkyStage3D } from './NightSkyStage3D';
 import { PartnerLogoSlider } from './PartnerLogoSlider';
 
@@ -22,9 +26,14 @@ interface PresentationStageProps {
   activeLogoIndex: number;
   shineKey: number;
   pulseKey: number;
+  ignitionBlastKey?: number;
   activeBanner: PeriodicEffectEvent | null;
+  activeHourlyDoom?: HourlyDoomAnnouncement | null;
+  onCompleteHourlyDoom?: () => void;
   starDriftEnabled: boolean;
+  onToggleRun?: () => void;
   onResetTime?: () => void;
+  onSeekProgress?: (ratio: number, isDragging: boolean) => void;
 }
 
 export function PresentationStage({
@@ -34,15 +43,31 @@ export function PresentationStage({
   activeLogoIndex,
   shineKey,
   pulseKey,
+  ignitionBlastKey = 0,
   activeBanner,
+  activeHourlyDoom = null,
+  onCompleteHourlyDoom,
   starDriftEnabled,
+  onToggleRun,
   onResetTime,
+  onSeekProgress,
 }: PresentationStageProps) {
+  const isPatrolling = Boolean(activeHourlyDoom);
+  const [isShaking, setIsShaking] = useState(false);
+
+  useEffect(() => {
+    if (ignitionBlastKey <= 0) return;
+    setIsShaking(true);
+    const id = window.setTimeout(() => setIsShaking(false), 500);
+    return () => window.clearTimeout(id);
+  }, [ignitionBlastKey]);
+
   return (
     <section
       aria-label="IGNITE 2.0 8-Hour Innovation Challenge Presentation"
       data-testid="presentation-stage"
       data-running={isRunning ? 'true' : 'false'}
+      data-reactor-phase={countdown.reactorPhase}
       className="relative w-full h-full overflow-hidden flex flex-col"
     >
       {/* Full-Screen Seamless Three.js Starry Night Sky & Periodic Falling Asteroids */}
@@ -53,7 +78,9 @@ export function PresentationStage({
 
       {/* Exact Laptop-Fit Full-Viewport Frame (Zero Scrolling): Inward-Padded Top Header + PES NEXT | Generous Middle Showcase | Inward-Padded Bigger Bottom Organisers */}
       <div
-        className="relative z-10 flex w-full max-w-[1440px] mx-auto h-full flex-col justify-between px-4 sm:px-6 lg:px-8 xl:px-10"
+        className={`relative z-10 flex w-full max-w-[1440px] mx-auto h-full flex-col justify-between px-4 sm:px-6 lg:px-8 xl:px-10 ${
+          isShaking ? 'animate-ignition-shake' : ''
+        }`}
         style={{
           paddingTop: 'clamp(16px, 3vh, 32px)',
           paddingBottom: 'clamp(16px, 3vh, 32px)',
@@ -61,7 +88,7 @@ export function PresentationStage({
       >
         {/* TOP BAND (Centered College Header + PES NEXT Logo side-by-side, with discreet Reset Time button on far right) */}
         <header className="relative w-full flex items-center justify-center shrink-0">
-          <div className="flex items-center justify-center gap-4 sm:gap-6 max-w-[78%]">
+          <div className="flex items-center justify-center gap-4 sm:gap-6 max-w-[70%]">
             <img
               src={COLLEGE_HEADER_SRC}
               alt="People's Education Trust (R.), P.E.S. College of Engineering, Mandya"
@@ -83,17 +110,42 @@ export function PresentationStage({
             />
           </div>
 
-          {onResetTime && (
-            <button
-              type="button"
-              onClick={onResetTime}
-              aria-label="Reset 8-hour timer"
-              title="Reset timer to 08:00:00"
-              className="absolute right-0 top-1/2 -translate-y-1/2 inline-flex items-center gap-1.5 rounded border border-white/15 bg-[#0A0C12]/80 px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-medium tracking-[0.06em] text-[#D8D3CA] hover:border-[#C69C6D]/70 hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4B28C]"
-            >
-              <RotateCcw className="h-3.5 w-3.5 text-[#D4B28C]" />
-              <span>Reset Time</span>
-            </button>
+          {(onToggleRun || onResetTime) && (
+            <div className="absolute right-0 top-1/2 -translate-y-1/2 flex items-center gap-1.5 shrink-0">
+              {onToggleRun && (
+                <button
+                  type="button"
+                  onClick={onToggleRun}
+                  aria-label={isRunning ? 'Pause 8-hour timer' : 'Start 8-hour timer'}
+                  title={isRunning ? 'Pause countdown' : 'Start countdown'}
+                  className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1.5 text-[11px] sm:text-xs font-medium tracking-[0.06em] transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4B28C] ${
+                    isRunning
+                      ? 'border-white/15 bg-[#0A0C12]/80 text-[#D8D3CA] hover:border-[#C69C6D]/70 hover:text-white'
+                      : 'border-[#C69C6D]/70 bg-[#C69C6D]/20 text-[#FFF5E6] hover:bg-[#C69C6D]/30 hover:border-[#E5C69F]'
+                  }`}
+                >
+                  {isRunning ? (
+                    <Pause className="h-3.5 w-3.5 text-[#D4B28C]" />
+                  ) : (
+                    <Play className="h-3.5 w-3.5 fill-current text-[#E5C69F]" />
+                  )}
+                  <span>{isRunning ? 'Pause' : 'Start'}</span>
+                </button>
+              )}
+
+              {onResetTime && (
+                <button
+                  type="button"
+                  onClick={onResetTime}
+                  aria-label="Reset 8-hour timer"
+                  title="Reset timer to 08:00:00"
+                  className="inline-flex items-center gap-1.5 rounded border border-white/15 bg-[#0A0C12]/80 px-2.5 py-1.5 text-[11px] sm:text-xs font-medium tracking-[0.06em] text-[#D8D3CA] hover:border-[#C69C6D]/70 hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4B28C]"
+                >
+                  <RotateCcw className="h-3.5 w-3.5 text-[#D4B28C]" />
+                  <span>Reset</span>
+                </button>
+              )}
+            </div>
           )}
         </header>
 
@@ -105,6 +157,7 @@ export function PresentationStage({
               <ArcReactorClock
                 clock={clock}
                 pulseKey={pulseKey}
+                reactorPhase={countdown.reactorPhase}
                 isUrgent={countdown.isFinalMinute}
               />
             </div>
@@ -129,8 +182,8 @@ export function PresentationStage({
                   </div>
                 </div>
 
-                {/* Brief Milestone Toast (only shown on actual milestone crossings) */}
-                {activeBanner && (
+                {/* Brief Milestone Toast (only shown on non-hourly milestones so Doom's hourly speech owns the hourly spotlight) */}
+                {activeBanner && !isPatrolling && (
                   <div
                     key={`banner-${pulseKey}-${activeBanner.type}`}
                     role="status"
@@ -149,6 +202,9 @@ export function PresentationStage({
               <DoomProgressBar
                 progressRatio={countdown.progressRatio}
                 isRunning={isRunning}
+                reactorPhase={countdown.reactorPhase}
+                isPatrolling={isPatrolling}
+                onSeekProgress={onSeekProgress}
               />
             </div>
           </div>
@@ -157,6 +213,16 @@ export function PresentationStage({
         {/* BOTTOM BAND (Compact Organisers Strip proportioned cleanly for laptop screens with zero overflow) */}
         <PartnerLogoSlider activeIndex={activeLogoIndex} />
       </div>
+
+      {/* 30-Minute Dr. Doom Enlargement, Glowing Lights, 360° Arc Reactor Clock Revolution & Announcement Callout */}
+      <DoomHourlyPatrol
+        event={activeHourlyDoom}
+        reactorPhase={countdown.reactorPhase}
+        onComplete={() => onCompleteHourlyDoom?.()}
+      />
+
+      {/* Initial Timer Start Bomb-Blast Ignition Shockwave & Glowing Ember Sparks */}
+      <IgnitionBlastEffect blastKey={ignitionBlastKey} />
     </section>
   );
 }

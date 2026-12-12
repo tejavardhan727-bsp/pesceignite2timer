@@ -5,7 +5,7 @@ import { useChronometer } from '../hooks/useChronometer';
 export function EventPage() {
   const chronometer = useChronometer({
     storageKey: 'ignite_2_0_stage_timer_v2',
-    initialRunning: true,
+    initialRunning: false,
     autoEffects: true,
     logoIntervalMs: 4800,
     shineIntervalMs: 9000,
@@ -27,7 +27,7 @@ export function EventPage() {
         e.preventDefault();
         chronometer.toggleRunning();
       } else if (e.key === 'r' || e.key === 'R') {
-        chronometer.resetTimer(undefined, true);
+        chronometer.resetTimer(undefined, false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -43,9 +43,14 @@ export function EventPage() {
         activeLogoIndex={chronometer.activeLogoIndex}
         shineKey={chronometer.shineKey}
         pulseKey={chronometer.pulseKey}
+        ignitionBlastKey={chronometer.ignitionBlastKey}
         activeBanner={chronometer.activeBanner}
+        activeHourlyDoom={chronometer.activeHourlyDoom}
+        onCompleteHourlyDoom={chronometer.clearHourlyDoom}
         starDriftEnabled={chronometer.starDriftEnabled}
-        onResetTime={() => chronometer.resetTimer(undefined, true)}
+        onToggleRun={chronometer.toggleRunning}
+        onResetTime={() => chronometer.resetTimer(undefined, false)}
+        onSeekProgress={chronometer.seekToProgress}
       />
     </main>
   );

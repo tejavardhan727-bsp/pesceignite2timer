@@ -1,4 +1,15 @@
 export const EIGHT_HOURS_MS = 8 * 60 * 60 * 1000; // 28,800,000 ms
+export const HALF_HOUR_MS = 30 * 60 * 1000; // 1,800,000 ms
+
+export type ReactorAlertPhase = 'normal' | 'amber' | 'critical';
+
+export interface HourlyDoomCrossing {
+  minutesDone: number;
+  minutesLeft: number;
+  hoursDone: number;
+  hoursLeft: number;
+  message: string;
+}
 
 export interface CountdownParts {
   hours: string;
@@ -8,9 +19,62 @@ export interface CountdownParts {
   totalRemainingMs: number;
   elapsedMs: number;
   progressRatio: number; // 0 at 8:00:00 -> 1 at 0:00:00
+  reactorPhase: ReactorAlertPhase;
   isFinalMinute: boolean;
   isFinalTenSeconds: boolean;
   isComplete: boolean;
+}
+
+export function getReactorAlertPhase(remainingMs: number): ReactorAlertPhase {
+  const clamped = Math.max(0, remainingMs);
+  if (clamped <= 15 * 60_000) return 'critical'; // <= 15 minutes left -> red
+  if (clamped <= 60 * 60_000) return 'amber'; // <= 1 hour left -> amber
+  return 'normal';
+}
+
+function formatDurationMinutes(totalMinutes: number): string {
+  const hrs = Math.floor(totalMinutes / 60);
+  const mins = totalMinutes % 60;
+  if (hrs === 0) {
+    return `${mins} ${mins === 1 ? 'min' : 'mins'}`;
+  }
+  if (mins === 0) {
+    return `${hrs} ${hrs === 1 ? 'hour' : 'hours'}`;
+  }
+  return `${hrs} ${hrs === 1 ? 'hr' : 'hrs'} ${mins} min`;
+}
+
+export function formatHourlyDoomMessage(minutesDone: number, minutesLeft: number): string {
+  const doneText = formatDurationMinutes(minutesDone);
+  if (minutesLeft <= 0) {
+    return `${doneText} done — Time is up!`;
+  }
+  const leftText = formatDurationMinutes(minutesLeft);
+  return `${doneText} done, ${leftText} left!`;
+}
+
+export function detectHourlyCrossing(
+  prevMs: number,
+  nextMs: number,
+  totalDurationMs = EIGHT_HOURS_MS,
+): HourlyDoomCrossing | null {
+  if (nextMs >= prevMs) return null;
+  const totalHalfHours = Math.max(1, Math.round(totalDurationMs / HALF_HOUR_MS));
+  const totalMinutes = totalHalfHours * 30;
+  const prevCeil = Math.ceil(Math.max(0, prevMs) / HALF_HOUR_MS);
+  const nextCeil = Math.ceil(Math.max(0, nextMs) / HALF_HOUR_MS);
+  if (nextCeil < prevCeil && nextCeil < totalHalfHours) {
+    const minutesLeft = Math.max(0, nextCeil * 30);
+    const minutesDone = Math.min(totalMinutes, Math.max(30, totalMinutes - minutesLeft));
+    return {
+      minutesDone,
+      minutesLeft,
+      hoursDone: minutesDone / 60,
+      hoursLeft: minutesLeft / 60,
+      message: formatHourlyDoomMessage(minutesDone, minutesLeft),
+    };
+  }
+  return null;
 }
 
 export interface AnalogClockAngles {
@@ -54,6 +118,26 @@ export function clampRemainingMs(ms: number, maxDurationMs = EIGHT_HOURS_MS): nu
   return Math.floor(ms);
 }
 
+export function calculateRemainingMsFromRatio(
+  ratio: number,
+  totalDurationMs = EIGHT_HOURS_MS,
+): number {
+  if (!Number.isFinite(ratio)) return totalDurationMs;
+  const clampedRatio = Math.min(1, Math.max(0, ratio));
+  return clampRemainingMs(Math.round((1 - clampedRatio) * totalDurationMs), totalDurationMs);
+}
+
+export function shouldTriggerIgnitionBlast(
+  wasRunning: boolean,
+  nextRunning: boolean,
+  remainingMs: number,
+  hasIgnited: boolean,
+  totalDurationMs = EIGHT_HOURS_MS,
+): boolean {
+  if (wasRunning || !nextRunning || hasIgnited) return false;
+  return remainingMs >= totalDurationMs - 1_500;
+}
+
 export function formatCountdown(
   remainingMs: number,
   totalDurationMs = EIGHT_HOURS_MS,
@@ -75,6 +159,7 @@ export function formatCountdown(
     totalRemainingMs: clamped,
     elapsedMs,
     progressRatio,
+    reactorPhase: getReactorAlertPhase(clamped),
     isFinalMinute: clamped > 0 && clamped <= 60_000,
     isFinalTenSeconds: clamped > 0 && clamped <= 10_000,
     isComplete: clamped === 0,

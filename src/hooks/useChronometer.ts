@@ -3,14 +3,22 @@ import { PARTNER_LOGOS } from '../data/igniteEvent';
 import {
   EIGHT_HOURS_MS,
   advanceLogoIndex,
+  calculateRemainingMsFromRatio,
   clampRemainingMs,
   computeClockHands,
+  detectHourlyCrossing,
   detectPeriodicEffect,
   formatCountdown,
+  shouldTriggerIgnitionBlast,
   type AnalogClockAngles,
   type CountdownParts,
+  type HourlyDoomCrossing,
   type PeriodicEffectEvent,
 } from '../utils/timerLogic';
+
+export interface HourlyDoomAnnouncement extends HourlyDoomCrossing {
+  id: number;
+}
 
 export interface EffectLogEntry {
   id: number;
@@ -79,7 +87,9 @@ export function useChronometer(options: UseChronometerOptions = {}) {
   const [activeLogoIndex, setActiveLogoIndex] = useState<number>(0);
   const [shineKey, setShineKey] = useState<number>(1);
   const [pulseKey, setPulseKey] = useState<number>(0);
+  const [ignitionBlastKey, setIgnitionBlastKey] = useState<number>(0);
   const [activeBanner, setActiveBanner] = useState<PeriodicEffectEvent | null>(null);
+  const [activeHourlyDoom, setActiveHourlyDoom] = useState<HourlyDoomAnnouncement | null>(null);
   const [effectLogs, setEffectLogs] = useState<EffectLogEntry[]>([
     {
       id: 1,
@@ -91,10 +101,14 @@ export function useChronometer(options: UseChronometerOptions = {}) {
 
   const remainingRef = useRef(remainingMs);
   const isRunningRef = useRef(isRunning);
+  const isScrubbingRef = useRef(false);
+  const resumedFromZeroRef = useRef(false);
+  const hasIgnitedRef = useRef(restored ? restored.remainingMs < EIGHT_HOURS_MS - 1500 : false);
   const speedRef = useRef(speedMultiplier);
   const autoEffectsRef = useRef(autoEffects);
   const bannerTimerRef = useRef<number | null>(null);
   const logIdRef = useRef<number>(2);
+  const hourlyDoomIdRef = useRef<number>(1);
 
   remainingRef.current = remainingMs;
   isRunningRef.current = isRunning;
@@ -138,6 +152,10 @@ export function useChronometer(options: UseChronometerOptions = {}) {
     },
     [pushLog, showBanner],
   );
+
+  const clearHourlyDoom = useCallback(() => {
+    setActiveHourlyDoom(null);
+  }, []);
 
   const cycleLogo = useCallback(
     (step = 1, manual = false) => {
@@ -186,12 +204,18 @@ export function useChronometer(options: UseChronometerOptions = {}) {
       const delta = Math.min(Math.max(now - lastPerf, 0), 250);
       lastPerf = now;
 
-      if (isRunningRef.current && remainingRef.current > 0) {
+      if (isRunningRef.current && !isScrubbingRef.current && remainingRef.current > 0) {
         const prev = remainingRef.current;
         const next = clampRemainingMs(prev - delta * speedRef.current);
         remainingRef.current = next;
 
         if (autoEffectsRef.current) {
+          const hourlyCross = detectHourlyCrossing(prev, next);
+          if (hourlyCross) {
+            const id = hourlyDoomIdRef.current++;
+            setActiveHourlyDoom({ id, ...hourlyCross });
+          }
+
           const periodic = detectPeriodicEffect(prev, next);
           if (periodic) {
             triggerPulse(periodic);
@@ -243,12 +267,23 @@ export function useChronometer(options: UseChronometerOptions = {}) {
 
   const toggleRunning = useCallback(() => {
     setIsRunning((prev) => {
-      if (!prev && remainingRef.current <= 0) {
+      let currentMs = remainingRef.current;
+      if (!prev && currentMs <= 0) {
+        currentMs = EIGHT_HOURS_MS;
         remainingRef.current = EIGHT_HOURS_MS;
+        hasIgnitedRef.current = false;
         setRemainingMs(EIGHT_HOURS_MS);
       }
       const next = !prev;
       isRunningRef.current = next;
+
+      if (shouldTriggerIgnitionBlast(prev, next, currentMs, hasIgnitedRef.current)) {
+        hasIgnitedRef.current = true;
+        setIgnitionBlastKey((k) => k + 1);
+        setPulseKey((k) => k + 1);
+        setShineKey((k) => k + 1);
+      }
+
       return next;
     });
   }, []);
@@ -260,7 +295,9 @@ export function useChronometer(options: UseChronometerOptions = {}) {
       setRemainingMs(clamped);
       isRunningRef.current = autoStart;
       setIsRunning(autoStart);
+      hasIgnitedRef.current = clamped < EIGHT_HOURS_MS - 1500;
       setActiveBanner(null);
+      setActiveHourlyDoom(null);
       if (clamped === EIGHT_HOURS_MS) {
         pushLog('Chronometer Reset', 'Restored countdown duration to 08:00:00.000.');
       } else {
@@ -272,6 +309,34 @@ export function useChronometer(options: UseChronometerOptions = {}) {
       }
     },
     [pushLog],
+  );
+
+  const seekToProgress = useCallback(
+    (ratio: number, isDragging = false) => {
+      const targetMs = calculateRemainingMsFromRatio(ratio, EIGHT_HOURS_MS);
+      if (!isScrubbingRef.current && remainingRef.current <= 0) {
+        resumedFromZeroRef.current = true;
+      }
+
+      isScrubbingRef.current = isDragging;
+      remainingRef.current = targetMs;
+      setRemainingMs(targetMs);
+      setActiveBanner(null);
+      setActiveHourlyDoom(null);
+
+      if (!isDragging) {
+        const shouldResume = resumedFromZeroRef.current;
+        resumedFromZeroRef.current = false;
+        if (targetMs <= 0) {
+          isRunningRef.current = false;
+          setIsRunning(false);
+        } else if (shouldResume) {
+          isRunningRef.current = true;
+          setIsRunning(true);
+        }
+      }
+    },
+    [],
   );
 
   const countdown: CountdownParts = formatCountdown(remainingMs);
@@ -291,10 +356,14 @@ export function useChronometer(options: UseChronometerOptions = {}) {
     cycleLogo,
     shineKey,
     pulseKey,
+    ignitionBlastKey,
     activeBanner,
+    activeHourlyDoom,
+    clearHourlyDoom,
     effectLogs,
     toggleRunning,
     resetTimer,
+    seekToProgress,
     triggerShine,
     triggerPulse,
   };

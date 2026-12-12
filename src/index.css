@@ -153,6 +153,52 @@
   animation: logoSlideIn 0.72s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+/* Subtle breathing glow for amber (<=1h) and red (<=15m) reactor ring shifts */
+@keyframes reactorAlertPulse {
+  0%,
+  100% {
+    opacity: 0.72;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.018);
+  }
+}
+
+.animate-reactor-alert-pulse {
+  animation: reactorAlertPulse 2.8s ease-in-out infinite;
+}
+
+/* Kinetic shockwave screen-shake when timer initially ignites */
+@keyframes ignitionShake {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  12% {
+    transform: translate3d(-7px, 5px, 0) scale(1.008);
+  }
+  26% {
+    transform: translate3d(7px, -5px, 0) scale(1.006);
+  }
+  42% {
+    transform: translate3d(-5px, -3px, 0) scale(1.004);
+  }
+  58% {
+    transform: translate3d(4px, 3px, 0) scale(1.002);
+  }
+  76% {
+    transform: translate3d(-2px, 1px, 0) scale(1);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-ignition-shake {
+  animation: ignitionShake 460ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-specular-sweep,
   .animate-doom-bob,
@@ -161,7 +207,9 @@
   .animate-flip-bottom,
   .animate-flip-top-fast,
   .animate-flip-bottom-fast,
-  .animate-logo-slide-in {
+  .animate-logo-slide-in,
+  .animate-reactor-alert-pulse,
+  .animate-ignition-shake {
     animation: none !important;
   }
 }
