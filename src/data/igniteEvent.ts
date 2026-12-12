@@ -56,7 +56,7 @@ export const PARTNER_LOGOS: PartnerLogo[] = [
     id: 'iic-pesce',
     name: 'IIC-PESCE',
     role: "Institution's Innovation Council",
-    src: '/assets/logos/iic-pesce.png',
+    src: '/assets/logos/iic-pesce.png?v=2',
     scaleClass: 'h-9 sm:h-10 md:h-11',
   },
   {
