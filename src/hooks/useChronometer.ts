@@ -9,8 +9,11 @@ import {
   detectHourlyCrossing,
   detectPeriodicEffect,
   formatCountdown,
+  getBlastBannerText,
+  isWholeHourCheckpoint,
   shouldTriggerIgnitionBlast,
   type AnalogClockAngles,
+  type BlastBannerCopy,
   type CountdownParts,
   type HourlyDoomCrossing,
   type PeriodicEffectEvent,
@@ -88,6 +91,7 @@ export function useChronometer(options: UseChronometerOptions = {}) {
   const [shineKey, setShineKey] = useState<number>(1);
   const [pulseKey, setPulseKey] = useState<number>(0);
   const [ignitionBlastKey, setIgnitionBlastKey] = useState<number>(0);
+  const [blastBanner, setBlastBanner] = useState<BlastBannerCopy>(() => getBlastBannerText('start'));
   const [activeBanner, setActiveBanner] = useState<PeriodicEffectEvent | null>(null);
   const [activeHourlyDoom, setActiveHourlyDoom] = useState<HourlyDoomAnnouncement | null>(null);
   const [effectLogs, setEffectLogs] = useState<EffectLogEntry[]>([
@@ -107,6 +111,7 @@ export function useChronometer(options: UseChronometerOptions = {}) {
   const speedRef = useRef(speedMultiplier);
   const autoEffectsRef = useRef(autoEffects);
   const bannerTimerRef = useRef<number | null>(null);
+  const doomLaunchDelayTimerRef = useRef<number | null>(null);
   const logIdRef = useRef<number>(2);
   const hourlyDoomIdRef = useRef<number>(1);
 
@@ -212,8 +217,27 @@ export function useChronometer(options: UseChronometerOptions = {}) {
         if (autoEffectsRef.current) {
           const hourlyCross = detectHourlyCrossing(prev, next);
           if (hourlyCross) {
-            const id = hourlyDoomIdRef.current++;
-            setActiveHourlyDoom({ id, ...hourlyCross });
+            if (doomLaunchDelayTimerRef.current) {
+              window.clearTimeout(doomLaunchDelayTimerRef.current);
+              doomLaunchDelayTimerRef.current = null;
+            }
+
+            if (isWholeHourCheckpoint(hourlyCross)) {
+              // On every 1-hour interval: trigger bomb blast FIRST, then launch Dr. Doom's 5 revolutions right after
+              setBlastBanner(getBlastBannerText('hourly', hourlyCross));
+              setIgnitionBlastKey((k) => k + 1);
+              setPulseKey((k) => k + 1);
+              setShineKey((k) => k + 1);
+              doomLaunchDelayTimerRef.current = window.setTimeout(() => {
+                doomLaunchDelayTimerRef.current = null;
+                const id = hourlyDoomIdRef.current++;
+                setActiveHourlyDoom({ id, ...hourlyCross });
+              }, 1900);
+            } else {
+              // Half-hour checkpoint: Dr. Doom orbits immediately
+              const id = hourlyDoomIdRef.current++;
+              setActiveHourlyDoom({ id, ...hourlyCross });
+            }
           }
 
           const periodic = detectPeriodicEffect(prev, next);
@@ -244,6 +268,9 @@ export function useChronometer(options: UseChronometerOptions = {}) {
       cancelAnimationFrame(rafId);
       if (bannerTimerRef.current) {
         window.clearTimeout(bannerTimerRef.current);
+      }
+      if (doomLaunchDelayTimerRef.current) {
+        window.clearTimeout(doomLaunchDelayTimerRef.current);
       }
     };
   }, [triggerPulse]);
@@ -279,6 +306,7 @@ export function useChronometer(options: UseChronometerOptions = {}) {
 
       if (shouldTriggerIgnitionBlast(prev, next, currentMs, hasIgnitedRef.current)) {
         hasIgnitedRef.current = true;
+        setBlastBanner(getBlastBannerText('start'));
         setIgnitionBlastKey((k) => k + 1);
         setPulseKey((k) => k + 1);
         setShineKey((k) => k + 1);
@@ -290,6 +318,10 @@ export function useChronometer(options: UseChronometerOptions = {}) {
 
   const resetTimer = useCallback(
     (targetMs = EIGHT_HOURS_MS, autoStart = false) => {
+      if (doomLaunchDelayTimerRef.current) {
+        window.clearTimeout(doomLaunchDelayTimerRef.current);
+        doomLaunchDelayTimerRef.current = null;
+      }
       const clamped = clampRemainingMs(targetMs);
       remainingRef.current = clamped;
       setRemainingMs(clamped);
@@ -313,6 +345,10 @@ export function useChronometer(options: UseChronometerOptions = {}) {
 
   const seekToProgress = useCallback(
     (ratio: number, isDragging = false) => {
+      if (doomLaunchDelayTimerRef.current) {
+        window.clearTimeout(doomLaunchDelayTimerRef.current);
+        doomLaunchDelayTimerRef.current = null;
+      }
       const targetMs = calculateRemainingMsFromRatio(ratio, EIGHT_HOURS_MS);
       if (!isScrubbingRef.current && remainingRef.current <= 0) {
         resumedFromZeroRef.current = true;
@@ -357,6 +393,7 @@ export function useChronometer(options: UseChronometerOptions = {}) {
     shineKey,
     pulseKey,
     ignitionBlastKey,
+    blastBanner,
     activeBanner,
     activeHourlyDoom,
     clearHourlyDoom,

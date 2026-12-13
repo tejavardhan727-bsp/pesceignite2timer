@@ -1,20 +1,33 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  DOOM_ORBIT_REVOLUTIONS,
   EIGHT_HOURS_MS,
   advanceLogoIndex,
   calculateRemainingMsFromRatio,
   clampRemainingMs,
   computeClockHands,
+  computeDoomOrbitAngle,
   detectHourlyCrossing,
   detectPeriodicEffect,
   formatCountdown,
   formatHourlyDoomMessage,
   getActiveAgendaSession,
+  getBlastBannerText,
   getReactorAlertPhase,
+  isWholeHourCheckpoint,
   shouldTriggerIgnitionBlast,
   type AgendaItem,
 } from './timerLogic';
+
+test('computeDoomOrbitAngle sweeps exactly 5 full 360-degree revolutions smoothly', () => {
+  assert.equal(DOOM_ORBIT_REVOLUTIONS, 5);
+  assert.equal(computeDoomOrbitAngle(0), 0);
+  assert.ok(Math.abs(computeDoomOrbitAngle(0.5) - Math.PI * 5) < 1e-9);
+  assert.ok(Math.abs(computeDoomOrbitAngle(1) - Math.PI * 10) < 1e-9);
+  assert.equal(computeDoomOrbitAngle(-0.2), 0);
+  assert.ok(Math.abs(computeDoomOrbitAngle(1.5) - Math.PI * 10) < 1e-9);
+});
 
 test('formatCountdown renders 8:00:00.000 cleanly at full duration', () => {
   const parts = formatCountdown(EIGHT_HOURS_MS);
@@ -58,6 +71,35 @@ test('shouldTriggerIgnitionBlast fires only on initial start from full 8-hour co
   assert.equal(shouldTriggerIgnitionBlast(false, true, EIGHT_HOURS_MS, true), false);
   assert.equal(shouldTriggerIgnitionBlast(true, false, EIGHT_HOURS_MS, false), false);
   assert.equal(shouldTriggerIgnitionBlast(false, true, 4 * 3_600_000, false), false);
+});
+
+test('isWholeHourCheckpoint and getBlastBannerText identify hourly blasts vs 30-min intervals', () => {
+  const halfHour = detectHourlyCrossing(7.5 * 3_600_000 + 20, 7.5 * 3_600_000 - 20)!;
+  const hour1 = detectHourlyCrossing(7 * 3_600_000 + 20, 7 * 3_600_000 - 20)!;
+  const hour7 = detectHourlyCrossing(1 * 3_600_000 + 20, 1 * 3_600_000 - 20)!;
+  const complete = detectHourlyCrossing(20, 0)!;
+
+  assert.equal(isWholeHourCheckpoint(halfHour), false);
+  assert.equal(isWholeHourCheckpoint(hour1), true);
+  assert.equal(isWholeHourCheckpoint(hour7), true);
+  assert.equal(isWholeHourCheckpoint(complete), true);
+
+  assert.deepEqual(getBlastBannerText('start'), {
+    headline: 'IGNITED',
+    subtext: '8-Hour Challenge Started',
+  });
+  assert.deepEqual(getBlastBannerText('hourly', hour1), {
+    headline: '1 HOUR DONE',
+    subtext: '7 Hours Remaining',
+  });
+  assert.deepEqual(getBlastBannerText('hourly', hour7), {
+    headline: '7 HOURS DONE',
+    subtext: '1 Hour Remaining',
+  });
+  assert.deepEqual(getBlastBannerText('hourly', complete), {
+    headline: 'TIME COMPLETE',
+    subtext: '8 Hours Completed',
+  });
 });
 
 test('formatCountdown formats sub-second precision and final-minute flags accurately', () => {

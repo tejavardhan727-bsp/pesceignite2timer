@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { DR_DOOM_SRC } from '../data/igniteEvent';
 import type { HourlyDoomAnnouncement } from '../hooks/useChronometer';
-import type { ReactorAlertPhase } from '../utils/timerLogic';
+import {
+  DOOM_ORBIT_REVOLUTIONS,
+  computeDoomOrbitAngle,
+  type ReactorAlertPhase,
+} from '../utils/timerLogic';
 
 interface DoomHourlyPatrolProps {
   event: HourlyDoomAnnouncement | null;
@@ -15,7 +19,7 @@ function easeInOutCubic(t: number): number {
 }
 
 const LAUNCH_MS = 1150;
-const ORBIT_MS = 3400;
+const ORBIT_MS = 7500; // 5 full revolutions (~1.5s per lap) around the Arc Reactor
 const RETURN_MS = 1150;
 const SPEAK_MS = 5200;
 const TOTAL_MS = LAUNCH_MS + ORBIT_MS + RETURN_MS + SPEAK_MS;
@@ -128,14 +132,14 @@ export function DoomHourlyPatrol({
         ringOpacity = t * 0.95;
         trailOpacity = t * 0.9;
       } else if (elapsed < LAUNCH_MS + ORBIT_MS) {
-        // Phase 2: Full 360-degree clockwise revolution around the Arc Reactor clock with luminous trail
+        // Phase 2: 5 full 360-degree clockwise revolutions around the Arc Reactor clock with luminous trail
         const t = (elapsed - LAUNCH_MS) / ORBIT_MS;
-        const angle = t * Math.PI * 2;
+        const angle = computeDoomOrbitAngle(t, DOOM_ORBIT_REVOLUTIONS);
         x = clock.cx + Math.cos(angle) * clock.radius;
         y = clock.cy + Math.sin(angle) * clock.radius;
         scale = 2.25 + Math.sin(angle * 2) * 0.08;
-        tiltDeg = Math.sin(angle) * 9;
-        auraOpacity = 0.92 + Math.sin(elapsed * 0.012) * 0.08;
+        tiltDeg = Math.sin(angle) * 10;
+        auraOpacity = 0.92 + Math.sin(elapsed * 0.014) * 0.08;
         ringOpacity = 1;
         trailOpacity = 1;
       } else if (elapsed < LAUNCH_MS + ORBIT_MS + RETURN_MS) {
@@ -289,6 +293,7 @@ export function DoomHourlyPatrol({
       data-testid="doom-hourly-patrol"
       data-patrol-stage={stage}
       data-glow-active="true"
+      data-orbit-revolutions={DOOM_ORBIT_REVOLUTIONS}
       className="pointer-events-none fixed inset-0 z-50 overflow-hidden"
     >
       {/* Glowing Orbital Light Trail following Dr. Doom's flight path */}

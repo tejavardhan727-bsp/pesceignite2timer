@@ -1,5 +1,17 @@
 export const EIGHT_HOURS_MS = 8 * 60 * 60 * 1000; // 28,800,000 ms
 export const HALF_HOUR_MS = 30 * 60 * 1000; // 1,800,000 ms
+export const DOOM_ORBIT_REVOLUTIONS = 5;
+
+export function computeDoomOrbitAngle(
+  progress: number,
+  revolutions = DOOM_ORBIT_REVOLUTIONS,
+): number {
+  const t = Math.min(1, Math.max(0, Number.isFinite(progress) ? progress : 0));
+  // Blend linear orbital velocity with subtle ease-in/out for smooth entry and exit across 5 laps
+  const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+  const smoothT = t * 0.72 + eased * 0.28;
+  return smoothT * Math.PI * 2 * revolutions;
+}
 
 export type ReactorAlertPhase = 'normal' | 'amber' | 'critical';
 
@@ -136,6 +148,39 @@ export function shouldTriggerIgnitionBlast(
 ): boolean {
   if (wasRunning || !nextRunning || hasIgnited) return false;
   return remainingMs >= totalDurationMs - 1_500;
+}
+
+export function isWholeHourCheckpoint(crossing: HourlyDoomCrossing): boolean {
+  return crossing.minutesDone > 0 && crossing.minutesDone % 60 === 0;
+}
+
+export interface BlastBannerCopy {
+  headline: string;
+  subtext: string;
+}
+
+export function getBlastBannerText(
+  mode: 'start' | 'hourly',
+  crossing?: HourlyDoomCrossing,
+): BlastBannerCopy {
+  if (mode === 'start' || !crossing) {
+    return {
+      headline: 'IGNITED',
+      subtext: '8-Hour Challenge Started',
+    };
+  }
+  const hrsDone = Math.round(crossing.hoursDone);
+  const hrsLeft = Math.max(0, Math.round(crossing.hoursLeft));
+  if (hrsLeft <= 0) {
+    return {
+      headline: 'TIME COMPLETE',
+      subtext: `${hrsDone} Hours Completed`,
+    };
+  }
+  return {
+    headline: `${hrsDone} ${hrsDone === 1 ? 'HOUR' : 'HOURS'} DONE`,
+    subtext: `${hrsLeft} ${hrsLeft === 1 ? 'Hour' : 'Hours'} Remaining`,
+  };
 }
 
 export function formatCountdown(

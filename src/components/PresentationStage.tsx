@@ -8,6 +8,7 @@ import {
 import type { HourlyDoomAnnouncement } from '../hooks/useChronometer';
 import type {
   AnalogClockAngles,
+  BlastBannerCopy,
   CountdownParts,
   PeriodicEffectEvent,
 } from '../utils/timerLogic';
@@ -27,6 +28,7 @@ interface PresentationStageProps {
   shineKey: number;
   pulseKey: number;
   ignitionBlastKey?: number;
+  blastBanner?: BlastBannerCopy;
   activeBanner: PeriodicEffectEvent | null;
   activeHourlyDoom?: HourlyDoomAnnouncement | null;
   onCompleteHourlyDoom?: () => void;
@@ -44,6 +46,7 @@ export function PresentationStage({
   shineKey,
   pulseKey,
   ignitionBlastKey = 0,
+  blastBanner,
   activeBanner,
   activeHourlyDoom = null,
   onCompleteHourlyDoom,
@@ -221,8 +224,12 @@ export function PresentationStage({
         onComplete={() => onCompleteHourlyDoom?.()}
       />
 
-      {/* Initial Timer Start Bomb-Blast Ignition Shockwave & Glowing Ember Sparks */}
-      <IgnitionBlastEffect blastKey={ignitionBlastKey} />
+      {/* Initial Start & Every 1-Hour Interval Bomb-Blast Shockwave & Glowing Ember Sparks */}
+      <IgnitionBlastEffect
+        blastKey={ignitionBlastKey}
+        headline={blastBanner?.headline}
+        subtext={blastBanner?.subtext}
+      />
     </section>
   );
 }

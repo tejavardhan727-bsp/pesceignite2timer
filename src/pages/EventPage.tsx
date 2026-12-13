@@ -44,6 +44,7 @@ export function EventPage() {
         shineKey={chronometer.shineKey}
         pulseKey={chronometer.pulseKey}
         ignitionBlastKey={chronometer.ignitionBlastKey}
+        blastBanner={chronometer.blastBanner}
         activeBanner={chronometer.activeBanner}
         activeHourlyDoom={chronometer.activeHourlyDoom}
         onCompleteHourlyDoom={chronometer.clearHourlyDoom}

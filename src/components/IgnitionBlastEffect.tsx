@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 
 interface IgnitionBlastEffectProps {
   blastKey: number;
+  headline?: string;
+  subtext?: string;
 }
 
 interface SparkParticle {
@@ -38,7 +40,11 @@ function easeOutCubic(t: number): number {
   return 1 - Math.pow(1 - c, 3);
 }
 
-export function IgnitionBlastEffect({ blastKey }: IgnitionBlastEffectProps) {
+export function IgnitionBlastEffect({
+  blastKey,
+  headline = 'IGNITED',
+  subtext = '8-Hour Challenge Started',
+}: IgnitionBlastEffectProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const badgeRef = useRef<HTMLDivElement | null>(null);
   const [active, setActive] = useState(false);
@@ -357,10 +363,10 @@ export function IgnitionBlastEffect({ blastKey }: IgnitionBlastEffectProps) {
       >
         <div className="rounded-xl border border-[#FCD34D]/65 bg-[#090B11]/85 px-7 py-3.5 backdrop-blur-md shadow-[0_0_48px_rgba(245,158,11,0.45),0_14px_40px_rgba(0,0,0,0.92)]">
           <p className="font-display text-2xl sm:text-3xl font-bold tracking-[0.26em] text-[#FFF8EB] drop-shadow-[0_0_16px_rgba(251,191,36,0.85)]">
-            IGNITED
+            {headline}
           </p>
           <p className="mt-1 text-[11px] sm:text-xs font-semibold uppercase tracking-[0.24em] text-[#FCD34D]">
-            8-Hour Challenge Started
+            {subtext}
           </p>
         </div>
       </div>
